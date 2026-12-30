@@ -3,8 +3,9 @@
         private string $nom;
         private string $prenom;
         private string $telephone;
+        private ?int $id;
 
-        public function __construct($nom, $prenom, $telephone) {
+        public function __construct($nom, $prenom, $telephone, ?int $id = null) {
 
             if(strlen($nom) < 2 || strlen($nom) > 40){
 
@@ -23,6 +24,7 @@
             $this->nom = $nom;
             $this->prenom = $prenom;
             $this->telephone = $telephone;
+            $this->id = $id;
 
         }
 
@@ -40,6 +42,10 @@
 
         public function getTelephone() : string {
             return $this->telephone;
+        }
+
+        public function getId(): ?int {
+            return $this->id;
         }
     }
 
