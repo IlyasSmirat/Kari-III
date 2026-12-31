@@ -1,6 +1,7 @@
     <?php
 
     require_once __DIR__ . '/../includes/functions.php';
+    require_once __DIR__ . '/../classes/Vehicule.php';  
 
     $pdo = db();
     $errors = [];
@@ -9,12 +10,29 @@
 
     $stmt = $pdo->query($sql);
 
-    $vehicules = $stmt->fetchAll(PDO::FETCH_ASSOC);
+    $lignes = $stmt->fetchAll(PDO::FETCH_ASSOC);
+
+    $vehicules = [];
+
+    foreach($lignes as $ligne){
+        $vehicules[] = new Vehicule(
+            $ligne['MARQUE'],
+            $ligne['MODELE'],
+            $ligne['IMMATRICULATION'],
+            $ligne['ANNEE'],
+            $ligne['CARBURANT'],
+            $ligne['COULEUR'],
+            $ligne['KILOMETRAGE'],
+            $ligne['PRIX_JOUR_CENT'],
+            $ligne['VEHICULE_ID']
+        );
+    }
 
     $vehiculeModifier = null;
     $vehiculeSupprimer = null;
 
     if(isset($_GET['edit'])){
+
         $id = $_GET['edit'];
 
         $sql = 'SELECT * FROM vehicule WHERE VEHICULE_ID = :id';
@@ -70,52 +88,15 @@
         $kilometrage = $_POST['kilometrage'];
         $prixJour = $_POST['prixJour'];
 
-        if(empty($marque)){
-            $errors[] = "La marque est obligatoire.";
-        }
-
-        if(strlen($marque) > 40){
-            $errors[] = "La marque ne doit pas dépasser 40 caractères.";
-        }
-
-        if(empty($modele)){
-            $errors[] = "Le modele est obligatoire.";
-        }
-
-        if(strlen($modele) > 40){
-            $errors[] = "Le modele no doit pas dépasser 40 caractères.";
-        }
-
-        if(!preg_match('/^[0-9]+-[A-Z]-[0-9]{1,5}$/', $immatriculation)){
-            $errors[] = "L' immatriculation est invalide";
-        }
-
-        if(filter_var($annee, FILTER_VALIDATE_INT) === false
-            || $annee < 1900
-            || $annee > date('Y')){
-            $errors[] = "L'année est invalide ";
-        }
-
-        $carburantAutorises = ['Essence', 'Diesel', 'Hybride', 'Électrique'];
-        if(!in_array($carburant, $carburantAutorises, true)){
-            $errors[] = "Type de carburant invalide.";
-        }
-
-        if(filter_var($kilometrage, FILTER_VALIDATE_INT) === false
-            || $kilometrage < 0){
-                $errors[] = "Le kilométrage doit être un entier positif ou nul.";
-            }
-        if(filter_var($prixJour, FILTER_VALIDATE_INT) === false
-            || $prixJour < 20000
-            || $prixJour > 80000){
-                $errors[] = "Le prix de jour doit être compris entre 20000 et 80000 centimes.";
-            }
         if(empty($errors)){
 
 
             try{
 
                 if(isset($_POST['vehicule_id'])){
+
+                    $vehicule = new Vehicule($marque, $modele, $immatriculation, $annee, $carburant, $couleur, $kilometrage, $prixJour, $id);
+
                     $sql = 'UPDATE vehicule SET
                         MARQUE = :marque,
                         MODELE = :modele,
@@ -129,19 +110,23 @@
                     $stmt = $pdo->prepare($sql);
 
                     $stmt->execute([
-                        'marque' => $marque,
-                        'modele' => $modele,
-                        'immatriculation' => $immatriculation,
-                        'annee' => $annee,
-                        'carburant' => $carburant,
-                        'couleur' => $couleur,
-                        'kilometrage' => $kilometrage,
-                        'prixJour' => $prixJour,
-                        'id' => $_POST['vehicule_id']
+                        'marque' => $vehicule->getMarque(),
+                        'modele' => $vehicule->getModele(),
+                        'immatriculation' => $vehicule->getImmatriculation(),
+                        'annee' => $vehicule->getAnnee(),
+                        'carburant' => $vehicule->getCarburant(),
+                        'couleur' => $vehicule->getCouleur(),
+                        'kilometrage' => $vehicule->getKilometrage(),
+                        'prixJour' => $vehicule->getPrix_jour(),
+                        'id' => (int) $_POST['vehicule_id']
                     ]);
                     redirect('index.php?success=1');
                 }
                 else{
+
+                    $vehicule = new Vehicule($marque, $modele, $immatriculation, $annee, $carburant, $couleur, $kilometrage,
+                        $prixJour);
+
                     $sql = 'INSERT INTO vehicule (
                         MARQUE,
                         MODELE,
@@ -166,14 +151,14 @@
                     $stmt = $pdo->prepare($sql);
 
                     $stmt->execute([
-                        'marque' => $marque,
-                        'modele' => $modele,
-                        'immatriculation' => $immatriculation,
-                        'annee' => $annee,
-                        'carburant' => $carburant,
-                        'couleur' => $couleur,
-                        'kilometrage' => $kilometrage,
-                        'prixJour' => $prixJour
+                        'marque' => $vehicule->getMarque(),
+                        'modele' => $vehicule->getModele(),
+                        'immatriculation' => $vehicule->getImmatriculation(),
+                        'annee' => $vehicule->getAnnee(),
+                        'carburant' => $vehicule->getCarburant(),
+                        'couleur' => $vehicule->getCouleur(),
+                        'kilometrage' => $vehicule->getKilometrage(),
+                        'prixJour' => $vehicule->getPrix_jour()
                     ]);
                     redirect('index.php?success=1');
             }
@@ -181,6 +166,9 @@
             catch(PDOException $e){
                 error_log($e->getMessage());
                 $errors[] = "Une erreur est survenue.";
+            }
+            catch(InvalidArgumentException $e){
+                $errors[] = $e->getMessage();
             }
         }
     }
@@ -233,7 +221,7 @@
                 <p><?= e($error); ?></p>
                 <?php endforeach; ?>
                 <?php endif;?>
-        <table>
+        <table border="1">
             <thead>
                 <tr>
                     <th>Marque</th>
@@ -251,19 +239,19 @@
             <tbody>
                 <?php foreach($vehicules as $vehicule): ?>
                 <tr>
-                    <td><?= e($vehicule['MARQUE']); ?></td>
-                    <td><?= e($vehicule['MODELE']); ?></td>
-                    <td><?= e($vehicule['IMMATRICULATION']); ?></td>
-                    <td><?= e($vehicule['ANNEE']); ?></td>
-                    <td><?= e($vehicule['CARBURANT']); ?></td>
-                    <td><?= e($vehicule['COULEUR']); ?></td>
-                    <td><?= e($vehicule['KILOMETRAGE']); ?></td>
-                    <td><?= e($vehicule['PRIX_JOUR_CENT'] / 100); ?> DH</td>
+                    <td><?= e($vehicule->getMarque()) ?></td>
+                    <td><?= e($vehicule->getModele()) ?></td>
+                    <td><?= e($vehicule->getImmatriculation()); ?></td>
+                    <td><?= e($vehicule->getAnnee()); ?></td>
+                    <td><?= e($vehicule->getCarburant()); ?></td>
+                    <td><?= e($vehicule->getCouleur()); ?></td>
+                    <td><?= e($vehicule->getKilometrage()); ?></td>
+                    <td><?= e($vehicule->getPrix_jour() / 100); ?> DH</td>
                     <td>
-                        <a href="index.php?edit=<?= e($vehicule['VEHICULE_ID']); ?>">Modifier</a>
+                        <a href="index.php?edit=<?= e($vehicule->getId()); ?>">Modifier</a>
                     </td>
                     <td>
-                        <a href="index.php?delete=<?= e($vehicule['VEHICULE_ID']); ?>">Supprimer</a>
+                        <a href="index.php?delete=<?= e($vehicule->getId()); ?>">Supprimer</a>
                     </td>
                 </tr>
                 <?php endforeach; ?>
